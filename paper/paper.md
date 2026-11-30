@@ -44,7 +44,7 @@ Key design features include:
 
 # Benchmarks
 
-Across real-world stacking, semantic-segmentation, and T5 fine-tuning pipelines reported in @essofi2024reducing, EEIPU evaluated an average of 103% more hyperparameter candidates within the same budget and achieved 108% greater post-warm-up validation improvement compared to competing baselines. In the included clean-room on-premises benchmark (`benchmarks/on_prem_enclave/`), `EEIPUOptimizer` consistently achieves higher candidate throughput and higher validation accuracy than random search, standard `LogExpectedImprovement`, and passively cached `LogExpectedImprovement`, while verifying 100% hash-chain integrity and tamper detection on all trial logs.
+Across real-world stacking, semantic-segmentation, and T5 fine-tuning pipelines reported in @essofi2024reducing, EEIPU evaluated an average of 103% more hyperparameter candidates within the same budget and achieved 108% greater post-warm-up validation improvement compared to competing baselines. In the included clean-room on-premises benchmarks (`benchmarks/on_prem_enclave/`, documented in @salahuddeen2026note) on public CIFAR-10 under a 120-second local compute budget on Apple M1 hardware (3 seeds), `EEIPUOptimizer` evaluated 116.0 +/- 21.6 candidates versus 41.3 +/- 7.5 for `LogExpectedImprovement` (+180.6%) with 84.93% versus 82.33% validation accuracy on ResNet-18, and 184.7 +/- 62.7 candidates versus 11.3 +/- 0.6 (16.3x) with 94.56% versus 92.44% validation accuracy on ViT-B/16, while verifying 100% hash-chain integrity and tamper detection across all 24 trial logs. The v1.0.0 release is archived on Zenodo (DOI `10.5281/zenodo.24670836`) and published on PyPI (`eeipu`).
 
 # Acknowledgements
 
