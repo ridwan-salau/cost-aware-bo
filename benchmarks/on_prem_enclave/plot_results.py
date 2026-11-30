@@ -70,6 +70,12 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=Path("./results"))
     parser.add_argument("--budget-sec", type=float, default=120.0)
     parser.add_argument(
+        "--caption",
+        type=str,
+        default="Mean validation accuracy and cumulative candidate throughput across seeds versus elapsed compute budget on public CIFAR-10 (Apple M1).",
+    )
+    parser.add_argument("--fig-label", type=str, default="fig:benchmark")
+    parser.add_argument(
         "--methods",
         type=str,
         nargs="+",
@@ -169,8 +175,8 @@ def main() -> None:
 {chr(10).join(cnt_plots)}
 \end{{axis}}
 \end{{tikzpicture}}
-\caption{{Mean validation accuracy and cumulative candidate throughput across seeds versus elapsed compute budget on public CIFAR-10 (Apple M1).}}
-\label{{fig:benchmark}}
+\caption{{{args.caption}}}
+\label{{{args.fig_label}}}
 \end{{figure}}
 """
     out_tex = args.results_dir / "fig_benchmark.tex"

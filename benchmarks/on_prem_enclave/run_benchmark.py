@@ -16,7 +16,7 @@ from audit_log import AuditLogger, verify_audit_log, verify_tamper_detection
 from eeipu import EEIPUOptimizer, __version__ as EEIPU_VERSION
 from pipeline import TwoStageVisionPipeline
 
-SEARCH_SPACE: Dict[str, Dict[str, Any]] = {
+RESNET_SEARCH_SPACE: Dict[str, Dict[str, Any]] = {
     "0__img_size": {"lower": 64, "upper": 160, "dtype": "int"},
     "0__train_samples": {"lower": 400, "upper": 1600, "dtype": "int"},
     "1__lr": {"lower": 1e-4, "upper": 1e-2, "dtype": "float"},
@@ -25,10 +25,21 @@ SEARCH_SPACE: Dict[str, Dict[str, Any]] = {
     "1__epochs": {"lower": 5, "upper": 25, "dtype": "int"},
 }
 
+VIT_SEARCH_SPACE: Dict[str, Dict[str, Any]] = {
+    "0__crop_pct": {"lower": 75, "upper": 100, "dtype": "int"},
+    "0__train_samples": {"lower": 200, "upper": 800, "dtype": "int"},
+    "1__lr": {"lower": 1e-4, "upper": 1e-2, "dtype": "float"},
+    "1__weight_decay": {"lower": 1e-5, "upper": 1e-2, "dtype": "float"},
+    "1__hidden_dim": {"lower": 32, "upper": 256, "dtype": "int"},
+    "1__epochs": {"lower": 5, "upper": 25, "dtype": "int"},
+}
 
-def sample_random_hparams(rng: random.Random) -> Dict[str, Any]:
+
+def sample_random_hparams(
+    rng: random.Random, search_space: Dict[str, Dict[str, Any]]
+) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
-    for key, spec in SEARCH_SPACE.items():
+    for key, spec in search_space.items():
         if spec["dtype"] == "int":
             out[key] = rng.randint(int(spec["lower"]), int(spec["upper"]))
         else:
@@ -49,6 +60,7 @@ def run_single_trial(
     budget_sec: float,
     n_init: int,
     pipeline: TwoStageVisionPipeline,
+    search_space: Dict[str, Dict[str, Any]],
     output_dir: Path,
 ) -> Dict[str, Any]:
     # Isolate cache per trial so methods are compared fairly from a cold cache
@@ -69,7 +81,7 @@ def run_single_trial(
     rng = random.Random(seed)
     optimizer = (
         EEIPUOptimizer(
-            search_space=SEARCH_SPACE,
+            search_space=search_space,
             n_init=n_init,
             total_budget=budget_sec,
             acq_type=bo_acq,
@@ -93,7 +105,7 @@ def run_single_trial(
 
     while consumed < budget_sec:
         if optimizer is None:
-            hps = sample_random_hparams(rng)
+            hps = sample_random_hparams(rng, search_space)
         else:
             hps = optimizer.suggest()
 
@@ -188,16 +200,22 @@ def main() -> None:
         default="resnet18",
         choices=["resnet18", "vit_b_16"],
     )
+    parser.add_argument("--val-samples", type=int, default=500)
     parser.add_argument("--data-dir", type=Path, default=Path("./data"))
     parser.add_argument("--output-dir", type=Path, default=Path("./results"))
     parser.add_argument("--device", type=str, default=None)
     args = parser.parse_args()
+
+    search_space = (
+        VIT_SEARCH_SPACE if args.backbone == "vit_b_16" else RESNET_SEARCH_SPACE
+    )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     pipeline = TwoStageVisionPipeline(
         data_dir=args.data_dir,
         cache_dir=args.output_dir / "cache",
         backbone_name=args.backbone,
+        val_samples=args.val_samples,
         device=args.device,
     )
 
@@ -214,6 +232,7 @@ def main() -> None:
                 budget_sec=args.budget_sec,
                 n_init=args.n_init,
                 pipeline=pipeline,
+                search_space=search_space,
                 output_dir=args.output_dir,
             )
             print("  ->", trial)

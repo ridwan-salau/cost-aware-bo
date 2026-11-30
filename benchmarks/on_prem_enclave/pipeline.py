@@ -110,10 +110,19 @@ class TwoStageVisionPipeline:
 
     @torch.no_grad()
     def _extract_features(
-        self, raw_dataset: datasets.CIFAR10, n_samples: int, img_size: int
+        self,
+        raw_dataset: datasets.CIFAR10,
+        n_samples: int,
+        img_size: int,
+        crop_pct: int = 100,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         effective_size = 224 if self.backbone_name == "vit_b_16" else img_size
-        tfm = transforms.Compose(
+        ops = []
+        if crop_pct < 100:
+            # CIFAR-10 images are 32x32; center-crop before resizing
+            crop_px = max(16, int(round(32 * (crop_pct / 100.0))))
+            ops.append(transforms.CenterCrop(crop_px))
+        ops.extend(
             [
                 transforms.Resize((effective_size, effective_size)),
                 transforms.ToTensor(),
@@ -122,6 +131,7 @@ class TwoStageVisionPipeline:
                 ),
             ]
         )
+        tfm = transforms.Compose(ops)
         indices = list(range(min(n_samples, len(raw_dataset))))
         subset = Subset(raw_dataset, indices)
 
@@ -152,13 +162,14 @@ class TwoStageVisionPipeline:
             uncached_cost = float(payload.get("uncached_cost_sec", actual_cost))
             return payload, actual_cost, uncached_cost, True, key
 
-        img_size = int(stage0_hps["0__img_size"])
+        img_size = int(stage0_hps.get("0__img_size", 224))
+        crop_pct = int(stage0_hps.get("0__crop_pct", 100))
         train_samples = int(stage0_hps["0__train_samples"])
         train_x, train_y = self._extract_features(
-            self._train_raw, train_samples, img_size
+            self._train_raw, train_samples, img_size, crop_pct=crop_pct
         )
         val_x, val_y = self._extract_features(
-            self._val_raw, self.val_samples, img_size
+            self._val_raw, self.val_samples, img_size, crop_pct=crop_pct
         )
 
         actual_cost = max(time.perf_counter() - t0, 1e-4)
